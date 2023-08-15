@@ -40,9 +40,8 @@ SAS outputs and data sets used in this report are drawn from the following locat
 
 - `r vad` 
 
-- `r raw`
+- `r qol`
 
-The report uses  data extracted from the study database on `r extractdate`.
 
 \newpage
 
@@ -62,24 +61,40 @@ The report uses  data extracted from the study database on `r extractdate`.
 \newpage
 
 
-```{r}
+```{r, eval=FALSE}
 
-age <- read_sas(paste0(vad,'basechar.sas7bdat')) %>% 
+basechar <- read_sas(paste0(vad,'basechar.sas7bdat')) %>% 
   clean_names() %>%
   filter(base==1) %>% 
-  mutate(age_terts = as.factor(ntile(age, 3))) %>% 
-  mutate(age_quarts = as.factor(ntile(age, 4))) %>% 
-  select(subjectnumberstr, starts_with("age"))
+#  mutate(age_terts = as.factor(ntile(age, 3))) %>% 
+  # mutate(age_quarts = as.factor(min_rank(age, 4))) %>% 
+  select(subjectnumberstr, starts_with("age"), m0, 
+         itmstratvol, itmstratdoc, itmarm, itmstratace, itmace27map, 
+         itmarm) %>% 
+  mutate(itmarm_fac = as.factor((itmarm))) %>% 
+  mutate(age_quarts = cut(age, dig.lab = 0,
+                      breaks = quantile(age, 
+                                        probs = seq(0, 1, 0.25),
+                                        na.rm = T),
+                      include.lowest = T,
+                      right = F)) %>% 
+  mutate(age_quarts_n = cut(age, dig.lab = 0, labels = FALSE,
+                      breaks = quantile(age, 
+                                        probs = seq(0, 1, 0.25),
+                                        na.rm = T),
+                      include.lowest = T,
+                      right = F)) 
+basechar <- basechar %>% 
+  mutate(age_quarts = as.factor(age_quarts)) %>% 
+  mutate(age_quarts_n = as.factor(age_quarts_n)) 
+  
 
 
 OS <- read_sas(paste0(vad,'survival.sas7bdat')) %>% 
   clean_names() %>%
-  mutate(Rx = (2-itmarm_c)) %>% 
-  select(subjectnumberstr, truncated_follow_up_os_months, truncated_deathevent, starts_with("itmar"), Rx) %>% 
-  replace(is.character(.)=="", NA) # change blank character strings to NAs
+  select(subjectnumberstr, truncated_follow_up_os_months, truncated_deathevent) 
 
-OS <- left_join(OS, age, by = "subjectnumberstr") %>% 
-  mutate(itmarm_fac = as.factor((itmarm)))
+OS <- left_join(OS, basechar, by = "subjectnumberstr") 
 
 
 
@@ -88,37 +103,54 @@ DetFS <- read_sas(paste0(qol,'time_to_deterioration.sas7bdat')) %>%
   filter(qlq30scale == "D_06") %>% 
   select(ttd_m, ttd_event, subjectnumberstr, itmarm)
 
-DetFS <- left_join(DetFS, age, by = "subjectnumberstr") %>% 
-  mutate(itmarm_fac = as.factor((itmarm)))
+DetFS <- left_join(DetFS, basechar, by = "subjectnumberstr") 
 
+
+AE <- read_sas(paste0(vad,"AE.sas7bdat")) %>% 
+  clean_names() 
+
+AE <- left_join(AE, basechar, by = "subjectnumberstr") 
+
+saveRDS(basechar, "basechar.Rds")
+saveRDS(OS, "OS.Rds")
+saveRDS(DetFS, "DetFS.Rds")
+saveRDS(AE, "AE.Rds")
 
 
 ```
 
-
 ```{r}
-age %>% 
-  select(age, age_quarts) %>% 
+
+basechar <- readRDS("basechar.Rds")
+OS <- readRDS("OS.Rds")
+DetFS <- readRDS("DetFS.Rds")
+AE <- readRDS("AE.Rds")
+
+```
+
+\newpage
+
+# Baseline Characteristics
+
+```{r, tab.id = "Blah"}
+basechar %>% 
+  select(age, age_quarts, m0, itmstratvol, itmstratdoc, itmarm, age,  itmstratace, itmace27map) %>% 
   tbl_reg_summary(by = age_quarts) %>% 
   as_flex_table() %>% 
   set_caption("Age Quartiles")
 
 
-age %>% 
-  select(age, age_terts) %>% 
-  tbl_reg_summary(by = age_terts) %>% 
-    as_flex_table() %>% 
-  set_caption("Age Tertiles")
 
 ```
 
 
 
-<!---BLOCK_LANDSCAPE_STOP--->
+\newpage
 
-Overall survival
 
-```{r}
+# Overall survival
+
+```{r, tab.id = "Blah"}
 
 fitcoxph <- coxph(formula = Surv(truncated_follow_up_os_months, truncated_deathevent) ~ itmarm_fac, data = OS) 
 
@@ -126,55 +158,101 @@ fitcoxph %>%
   tbl_regression(exponentiate = TRUE, label = list(itmarm_fac ~ "Full Cohort")) %>% 
     add_n() %>% 
     add_nevent() %>% 
-    as_flex_table()
+  as_flex_table() %>% 
+  set_caption("OS Full Cohort")
+```
 
+```{r, tab.id = "Blah"}
 
 data.table::setDT(OS)
 
-sub_cox <- subgroupAnalysis(fitcoxph, data=OS, treatment="itmarm_fac",  subgroups="age_quarts") %>% 
+sub_cox <- subgroupAnalysis(fitcoxph, data=OS, treatment="itmarm_fac",  subgroups="age_quarts_n") %>% 
   as_data_frame() %>% 
-  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue,)
 
-# glimpse(sub_cox)
-
-flextable(sub_cox) %>% 
+sub_cox %>% 
+  select(-subgroups) %>% 
+  flextable() %>% 
   set_caption("OS by Age Quartiles")
 
 
 ```
 
+```{r, include=FALSE}
 
-Deterioration free survival
+sub_cox <- sub_cox %>% 
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`,"/", `sample_Conventional NSAA`)) %>% 
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`,"/", `sample_Enzalutamide`)) %>% 
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio,2)," (", round(Lower,2), " to ", round(Upper,2), ")")) 
 
-```{r}
+
+tabletext <- cbind(c("Characteristic","",c("Age", rep("",3))),
+                   c("Level","",as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N",sub_cox$`NSAA n/N`),
+                   c("ENZA","n/N",sub_cox$`ENZA n/N`),
+                   c("HR (CI)","", sub_cox$`HR (95% CI)`),
+#                   c("Log-Rank","P-value", df$`Log-rank p-value_1`),
+                   c("P-Value","Interaction",                    
+                   c(format.pval(sub_cox$pinteraction[1], eps = .001, digits = 2), rep("",3))))
+
+Tcks <- log(c(.250, .500, 1.00, 2.00))
+
+
+
+png("f_OS.png", width = 240, height = 80, units = "mm", res = 600)
+
+forestplot(graph.pos = 5, labeltext = tabletext, 
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA,2),sub_cox$HazardRatio), 
+           lower = c(rep(NA,2),sub_cox$Lower), 
+           upper = c(rep(NA,2),sub_cox$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label=gpar(cex=1),ticks = gpar(cex=1)),
+           align = c(rep("l",1),rep("c",6)),
+           lwd.ci = 5,
+           xticks = Tcks, clip = c(.25, 4.000),
+           xlog = TRUE)
+
+dev.off()
+
+```
+
+```{r, fig.cap="Subgroup Analyses for OS", out.width = "100%"}
+knitr::include_graphics("f_OS.png")
+```
+
+\newpage
+
+# Deterioration free survival
+
+```{r, tab.id = "Blah"}
 
 fitcoxph <- coxph(formula = Surv(ttd_m, ttd_event) ~ itmarm_fac, data = DetFS) 
 
 data.table::setDT(DetFS)
 
-sub_cox <- subgroupAnalysis(fitcoxph, data=DetFS, treatment="itmarm_fac",  subgroups="age_quarts") %>% 
+sub_cox <- subgroupAnalysis(fitcoxph, data=DetFS, treatment="itmarm_fac",  subgroups="age_quarts_n") %>% 
   as_data_frame() %>% 
-  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue,)
 
-# glimpse(sub_cox)
 
-flextable(sub_cox)  %>% 
+sub_cox %>% 
+  select(-subgroups) %>% 
+  flextable() %>% 
   set_caption("DetFS by Age Quartiles")
-  
-```
-
-
-Adverse Events
-
-```{r}
-
-AE <- read_sas(paste0(vad,AE.sas7bdat')) %>% 
-  clean_names()
 
 ```
 
+\newpage
 
-<!---BLOCK_LANDSCAPE_STOP--->
+# Adverse Events
+
+```{r, tab.id = "Blah"}
+
+```
+
+
 
 # Reproducibility Receipt
 
