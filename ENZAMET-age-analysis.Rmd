@@ -1,0 +1,210 @@
+---
+title: "ENZAMET-age-analysis"
+author: 'Andrew Martin'
+date:   '`r format(Sys.Date(), "%d-%b-%y")`'
+output: 
+  officedown::rdocx_document:
+    reference_docx: template.docx
+    page_margins:
+     bottom: 1
+     top: 1
+     right: 1
+     left: 1
+     gutter: 0
+
+
+knit: (function(inputFile, encoding) {rmarkdown::render(inputFile, encoding = encoding, output_file = paste0("ENZAMET-age-analysis", Sys.Date(),".docx")) })
+
+---
+
+```{r setup, include=FALSE, echo=FALSE, message=FALSE, warning = FALSE}
+
+# Read this to understand the analysis environment https://rstudio.github.io/renv/articles/renv.html
+
+
+# setup chunk to be run to load required packages and set file locations,
+# values for arm, experimental, control etc.
+# run as child Rmd within other Rmd files to avoid duplication when updates are required.
+
+knitr::opts_chunk$set(echo = F, warning = F, message = F, ft.keepnext = F, fig.pos = 'H')
+
+# knit setup markdown file
+# contains required packages, settings, file locations and values
+
+source("setup.R",local = knitr::knit_global())  
+
+```
+
+
+SAS outputs and data sets used in this report are drawn from the following locations:
+
+- `r vad` 
+
+- `r raw`
+
+The report uses  data extracted from the study database on `r extractdate`.
+
+\newpage
+
+**Table of Contents**
+
+<!---BLOCK_TOC--->
+
+
+**List of Figures**
+
+<!---BLOCK_TOC{seq_id: 'fig'}--->
+
+**List of Tables**
+
+<!---BLOCK_TOC{seq_id: 'tab'}--->
+
+\newpage
+
+
+```{r}
+
+age <- read_sas(paste0(vad,'basechar.sas7bdat')) %>% 
+  clean_names() %>%
+  filter(base==1) %>% 
+  mutate(age_terts = as.factor(ntile(age, 3))) %>% 
+  mutate(age_quarts = as.factor(ntile(age, 4))) %>% 
+  select(subjectnumberstr, starts_with("age"))
+
+
+OS <- read_sas(paste0(vad,'survival.sas7bdat')) %>% 
+  clean_names() %>%
+  mutate(Rx = (2-itmarm_c)) %>% 
+  select(subjectnumberstr, truncated_follow_up_os_months, truncated_deathevent, starts_with("itmar"), Rx) %>% 
+  replace(is.character(.)=="", NA) # change blank character strings to NAs
+
+OS <- left_join(OS, age, by = "subjectnumberstr") %>% 
+  mutate(itmarm_fac = as.factor((itmarm)))
+
+
+
+DetFS <- read_sas(paste0(qol,'time_to_deterioration.sas7bdat')) %>% 
+  clean_names() %>% 
+  filter(qlq30scale == "D_06") %>% 
+  select(ttd_m, ttd_event, subjectnumberstr, itmarm)
+
+DetFS <- left_join(DetFS, age, by = "subjectnumberstr") %>% 
+  mutate(itmarm_fac = as.factor((itmarm)))
+
+
+
+```
+
+
+```{r}
+age %>% 
+  select(age, age_quarts) %>% 
+  tbl_reg_summary(by = age_quarts) %>% 
+  as_flex_table() %>% 
+  set_caption("Age Quartiles")
+
+
+age %>% 
+  select(age, age_terts) %>% 
+  tbl_reg_summary(by = age_terts) %>% 
+    as_flex_table() %>% 
+  set_caption("Age Tertiles")
+
+```
+
+
+
+<!---BLOCK_LANDSCAPE_STOP--->
+
+Overall survival
+
+```{r}
+
+fitcoxph <- coxph(formula = Surv(truncated_follow_up_os_months, truncated_deathevent) ~ itmarm_fac, data = OS) 
+
+fitcoxph %>%  
+  tbl_regression(exponentiate = TRUE, label = list(itmarm_fac ~ "Full Cohort")) %>% 
+    add_n() %>% 
+    add_nevent() %>% 
+    as_flex_table()
+
+
+data.table::setDT(OS)
+
+sub_cox <- subgroupAnalysis(fitcoxph, data=OS, treatment="itmarm_fac",  subgroups="age_quarts") %>% 
+  as_data_frame() %>% 
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+# glimpse(sub_cox)
+
+flextable(sub_cox) %>% 
+  set_caption("OS by Age Quartiles")
+
+
+```
+
+
+Deterioration free survival
+
+```{r}
+
+fitcoxph <- coxph(formula = Surv(ttd_m, ttd_event) ~ itmarm_fac, data = DetFS) 
+
+data.table::setDT(DetFS)
+
+sub_cox <- subgroupAnalysis(fitcoxph, data=DetFS, treatment="itmarm_fac",  subgroups="age_quarts") %>% 
+  as_data_frame() %>% 
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+# glimpse(sub_cox)
+
+flextable(sub_cox)  %>% 
+  set_caption("DetFS by Age Quartiles")
+  
+```
+
+
+Adverse Events
+
+```{r}
+
+AE <- read_sas(paste0(vad,AE.sas7bdat')) %>% 
+  clean_names()
+
+```
+
+
+<!---BLOCK_LANDSCAPE_STOP--->
+
+# Reproducibility Receipt
+
+See below for location of the R files and the versions of packages used for this report.
+
+
+File location:
+
+```{r wrap-hook}
+library(knitr)
+hook_output = knit_hooks$get('output')
+knit_hooks$set(output = function(x, options) {
+  # this hook is used only when the linewidth option is not NULL
+  if (!is.null(n <- options$linewidth)) {
+    x = knitr:::split_lines(x)
+    # any lines wider than n should be wrapped
+    if (any(nchar(x) > n)) x = strwrap(x, width = n)
+    x = paste(x, collapse = '\n')
+  }
+  hook_output(x, options)
+})
+```
+
+```{r, comment = NA , linewidth=85}
+knitr::current_input(dir = TRUE)
+
+```
+
+```{r, comment = NA}
+
+sessioninfo::session_info()
+
+```
