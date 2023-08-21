@@ -107,9 +107,25 @@ DetFS <- left_join(DetFS, basechar, by = "subjectnumberstr")
 
 
 AE <- read_sas(paste0(vad,"AE.sas7bdat")) %>% 
-  clean_names() 
+  clean_names() %>% 
+  select(subjectnumberstr, grade_cat)
+
+
 
 AE <- left_join(AE, basechar, by = "subjectnumberstr") 
+
+
+Rx <- read_sas(paste0(vad,'treatmentsummary.sas7bdat')) %>% 
+  clean_names() %>% 
+  rowwise() %>% 
+  mutate(RxDuration = max(enza_months_trunc, nsaa_months_trunc, na.rm = TRUE )) %>% 
+  select(subjectnumberstr, RxDuration) %>% 
+  mutate(RxDuration = case_when(RxDuration == -Inf ~ 0,
+                                TRUE ~ RxDuration)) %>% 
+  select(subjectnumberstr, RxDuration)
+  
+AE <- left_join(AE, Rx, by = "subjectnumberstr") 
+
 
 saveRDS(basechar, "basechar.Rds")
 saveRDS(OS, "OS.Rds")
@@ -250,6 +266,37 @@ sub_cox %>%
 
 ```{r, tab.id = "Blah"}
 
+AE_count <- AE %>% 
+  group_by(subjectnumberstr, RxDuration, itmarm, age_quarts_n, itmarm_fac) %>% 
+  filter(grade_cat == "Grade 3-5") %>% 
+  summarise(countAE= sum(!is.na(grade_cat))) %>% 
+  ungroup() %>% 
+  select(subjectnumberstr,countAE,RxDuration, itmarm, age_quarts_n, itmarm_fac) %>% 
+  mutate(logRxDuration = log(RxDuration))
+
+fitpois <- glm(countAE ~ itmarm_fac + offset(logRxDuration), family = poisson(link = "log"), data = AE_count)
+
+tbl_regression(fitpois, exponentiate = TRUE)
+
+data.table::setDT(AE_count)
+
+sub_pois <- subgroupAnalysis(fitpois, data=AE_count, treatment="itmarm_fac",  subgroups="age_quarts_n") %>% 
+  as_data_frame() %>% 
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_pois2 <- AE_count %>% 
+  group_by(age_quarts_n) %>% 
+  do(model = glm(countAE ~ itmarm_fac + offset(logRxDuration), family = poisson(link = "log"), data = .))
+
+sub_pois2$model[[1]]
+
+exp(-0.4157)
+log(0.6598652)
+
+sub_pois %>% 
+  select(-subgroups) %>% 
+  flextable() %>% 
+  set_caption("AE G3-G5 Rate by Age Quartiles")
 ```
 
 
