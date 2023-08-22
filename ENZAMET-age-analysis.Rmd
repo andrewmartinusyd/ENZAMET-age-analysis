@@ -260,6 +260,51 @@ sub_cox %>%
 
 ```
 
+
+```{r, include=FALSE}
+
+sub_cox <- sub_cox %>% 
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`,"/", `sample_Conventional NSAA`)) %>% 
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`,"/", `sample_Enzalutamide`)) %>% 
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio,2)," (", round(Lower,2), " to ", round(Upper,2), ")")) 
+
+
+tabletext <- cbind(c("Characteristic","",c("Age", rep("",3))),
+                   c("Level","",as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N",sub_cox$`NSAA n/N`),
+                   c("ENZA","n/N",sub_cox$`ENZA n/N`),
+                   c("HR (CI)","", sub_cox$`HR (95% CI)`),
+#                   c("Log-Rank","P-value", df$`Log-rank p-value_1`),
+                   c("P-Value","Interaction",                    
+                   c(format.pval(sub_cox$pinteraction[1], eps = .001, digits = 2), rep("",3))))
+
+Tcks <- log(c(.250, .500, 1.00, 2.00))
+
+
+
+png("f_DetFS.png", width = 240, height = 80, units = "mm", res = 600)
+
+forestplot(graph.pos = 5, labeltext = tabletext, 
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA,2),sub_cox$HazardRatio), 
+           lower = c(rep(NA,2),sub_cox$Lower), 
+           upper = c(rep(NA,2),sub_cox$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label=gpar(cex=1),ticks = gpar(cex=1)),
+           align = c(rep("l",1),rep("c",6)),
+           lwd.ci = 5,
+           xticks = Tcks, clip = c(.25, 4.000),
+           xlog = TRUE)
+
+dev.off()
+
+```
+
+```{r, fig.cap="Subgroup Analyses for DetFS", out.width = "100%"}
+knitr::include_graphics("f_DetFS.png")
+```
+
 \newpage
 
 # Adverse Events
@@ -288,10 +333,7 @@ sub_pois2 <- AE_count %>%
   group_by(age_quarts_n) %>% 
   do(model = glm(countAE ~ itmarm_fac + offset(logRxDuration), family = poisson(link = "log"), data = .))
 
-sub_pois2$model[[1]]
-
-exp(-0.4157)
-log(0.6598652)
+# sub_pois2$model[[1]]
 
 sub_pois %>% 
   select(-subgroups) %>% 
@@ -299,6 +341,50 @@ sub_pois %>%
   set_caption("AE G3-G5 Rate by Age Quartiles")
 ```
 
+
+```{r, include=FALSE}
+
+sub_pois <- sub_pois %>% 
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`,"/", `sample_Conventional NSAA`)) %>% 
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`,"/", `sample_Enzalutamide`)) %>% 
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio,2)," (", round(Lower,2), " to ", round(Upper,2), ")")) 
+
+
+tabletext <- cbind(c("Characteristic","",c("Age", rep("",3))),
+                   c("Level","",as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N",sub_pois$`NSAA n/N`),
+                   c("ENZA","n/N",sub_pois$`ENZA n/N`),
+                   c("HR (CI)","", sub_pois$`HR (95% CI)`),
+#                   c("Log-Rank","P-value", df$`Log-rank p-value_1`),
+                   c("P-Value","Interaction",                    
+                   c(format.pval(sub_pois$pinteraction[1], eps = .001, digits = 2), rep("",3))))
+
+Tcks <- log(c(.250, .500, 1.00, 2.00))
+
+
+
+png("f_AE.png", width = 240, height = 80, units = "mm", res = 600)
+
+forestplot(graph.pos = 5, labeltext = tabletext, 
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA,2),sub_pois$HazardRatio), 
+           lower = c(rep(NA,2),sub_pois$Lower), 
+           upper = c(rep(NA,2),sub_pois$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label=gpar(cex=1),ticks = gpar(cex=1)),
+           align = c(rep("l",1),rep("c",6)),
+           lwd.ci = 5,
+           xticks = Tcks, clip = c(.25, 4.000),
+           xlog = TRUE)
+
+dev.off()
+
+```
+
+```{r, fig.cap="Subgroup Analyses for AEG3-G5 AE Rate", out.width = "100%"}
+knitr::include_graphics("f_AE.png")
+```
 
 
 # Reproducibility Receipt
