@@ -2,5 +2,6 @@
 .Rhistory
 .RData
 .Ruserdata
-
-ENZAMET-age-analysis2023-08-15.docx
+*.docx
+*.Rds
+*.png
