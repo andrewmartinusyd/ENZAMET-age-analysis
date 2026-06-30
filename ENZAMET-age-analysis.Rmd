@@ -19,14 +19,11 @@ knit: (function(inputFile, encoding) {rmarkdown::render(inputFile, encoding = en
 
 ```{r setup, include=FALSE, echo=FALSE, message=FALSE, warning = FALSE}
 
-# Read this to understand the analysis environment https://rstudio.github.io/renv/articles/renv.html
-
-
 # setup chunk to be run to load required packages and set file locations,
 # values for arm, experimental, control etc.
 # run as child Rmd within other Rmd files to avoid duplication when updates are required.
 
-knitr::opts_chunk$set(echo = F, warning = F, message = F, ft.keepnext = F, fig.pos = 'H')
+knitr::opts_chunk$set(echo = F, warning = F, message = F, ft.keepnext = F, fig.pos = 'H', fig.width = 6.3, fig.height = 2.1)
 
 # knit setup markdown file
 # contains required packages, settings, file locations and values
@@ -123,7 +120,7 @@ Rx <- read_sas(paste0(vad,'treatmentsummary.sas7bdat')) %>%
                                 TRUE ~ RxDuration)) %>% 
   mutate(RxStop = case_when(itmcompstat_trunc == "Yes" ~ 1,
                             itmcompstat_trunc != "Yes" ~ 0)) %>% 
-  select(subjectnumberstr, RxDuration, itmcompstat_trunc, RxStop)
+  select(subjectnumberstr, RxDuration, itmcompstat_trunc, RxStop, itmtrtendreas)
   
 AE <- left_join(AE, Rx, by = "subjectnumberstr") 
 
@@ -192,8 +189,20 @@ sub_cox <- subgroupAnalysis(fitcoxph, data=Rx, treatment="itmarm_fac",  subgroup
   select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue,)
 
 sub_cox %>% 
-  select(-subgroups) %>% 
-  flextable() %>% 
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
   set_caption("Treatment Duration by Age Quartiles")
 
 
@@ -239,7 +248,7 @@ dev.off()
 
 ```
 
-```{r, fig.cap="Subgroup Analyses for Treatment Duration", out.width = "100%"}
+```{r, fig.cap="Subgroup Analyses for Treatment Duration"}
 knitr::include_graphics("f_Rx.png")
 ```
 
@@ -270,8 +279,20 @@ sub_cox <- subgroupAnalysis(fitcoxph, data=OS, treatment="itmarm_fac",  subgroup
   select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue,)
 
 sub_cox %>% 
-  select(-subgroups) %>% 
-  flextable() %>% 
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
   set_caption("OS by Age Quartiles")
 
 
@@ -317,7 +338,7 @@ dev.off()
 
 ```
 
-```{r, fig.cap="Subgroup Analyses for OS", out.width = "100%"}
+```{r, fig.cap="Subgroup Analyses for OS"}
 knitr::include_graphics("f_OS.png")
 ```
 
@@ -337,8 +358,20 @@ sub_cox <- subgroupAnalysis(fitcoxph, data=DetFS, treatment="itmarm_fac",  subgr
 
 
 sub_cox %>% 
-  select(-subgroups) %>% 
-  flextable() %>% 
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
   set_caption("DetFS by Age Quartiles")
 
 ```
@@ -384,7 +417,7 @@ dev.off()
 
 ```
 
-```{r, fig.cap="Subgroup Analyses for DetFS", out.width = "100%"}
+```{r, fig.cap="Subgroup Analyses for DetFS"}
 knitr::include_graphics("f_DetFS.png")
 ```
 
@@ -419,8 +452,20 @@ sub_pois2 <- AE_count %>%
 # sub_pois2$model[[1]]
 
 sub_pois %>% 
-  select(-subgroups) %>% 
-  flextable() %>% 
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
   set_caption("AE G3-G5 Rate by Age Quartiles")
 ```
 
@@ -465,10 +510,665 @@ dev.off()
 
 ```
 
-```{r, fig.cap="Subgroup Analyses for AEG3-G5 AE Rate", out.width = "100%"}
+```{r, fig.cap="Subgroup Analyses for AEG3-G5 AE Rate"}
 knitr::include_graphics("f_AE.png")
 ```
 
+\newpage
+
+# Reasons for Discontinuation
+
+```{r}
+doce_levels <- sort(unique(as.character(Rx$itmstratdoc)))
+doce_labels <- paste0("Concurrent docetaxel: ", doce_levels)
+```
+
+```{r, tab.id = "Blah"}
+Rx %>%
+  select(itmtrtendreas, itmarm_fac, age_quarts) %>%
+  tbl_strata(
+    strata = itmarm_fac,
+    .tbl_fun = ~ .x %>%
+      tbl_summary(
+        by = age_quarts,
+        include = itmtrtendreas,
+        label = list(itmtrtendreas ~ "Reason n (%)"),
+        percent = "column"
+      )
+  ) %>%
+  as_flex_table() %>%
+  set_caption("Reasons for Discontinuation by Age Quartiles")
+```
+
+
+\newpage
+
+# Docetaxel Subgroup Analyses
+
+```{r}
+doce_levels <- sort(unique(as.character(AE$itmstratdoc)))
+doce_labels <- paste0("Concurrent docetaxel: ", doce_levels)
+```
+
+## Treatment Duration
+
+### Concurrent docetaxel: `r doce_levels[1]`
+
+```{r, tab.id = "Blah"}
+Rx_d1 <- Rx %>% filter(itmstratdoc == doce_levels[1])
+
+fitcoxph_rx_d1 <- coxph(formula = Surv(RxDuration, RxStop) ~ itmarm_fac, data = Rx_d1)
+
+data.table::setDT(Rx_d1)
+
+sub_cox_rx_d1 <- subgroupAnalysis(fitcoxph_rx_d1, data = Rx_d1, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_cox_rx_d1 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio  = round(HazardRatio, 2),
+    Lower        = round(Lower, 2),
+    Upper        = round(Upper, 2),
+    pinteraction = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("Treatment Duration by Age Quartiles - Concurrent docetaxel: ", doce_levels[1]))
+```
+
+```{r, include=FALSE}
+sub_cox_rx_d1 <- sub_cox_rx_d1 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_cox_rx_d1$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_cox_rx_d1$`ENZA n/N`),
+                   c("HR (CI)", "", sub_cox_rx_d1$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_cox_rx_d1$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_Rx_doc1.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_cox_rx_d1$HazardRatio),
+           lower = c(rep(NA, 2), sub_cox_rx_d1$Lower),
+           upper = c(rep(NA, 2), sub_cox_rx_d1$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks,
+           xlog = TRUE)
+dev.off()
+cap_rx_d1 <- paste0("Treatment Duration by Age Quartiles - Concurrent docetaxel: ", doce_levels[1])
+```
+
+```{r, fig.cap = cap_rx_d1}
+knitr::include_graphics("f_Rx_doc1.png")
+```
+
+### Concurrent docetaxel: `r doce_levels[2]`
+
+```{r, tab.id = "Blah"}
+Rx_d2 <- Rx %>% filter(itmstratdoc == doce_levels[2])
+
+fitcoxph_rx_d2 <- coxph(formula = Surv(RxDuration, RxStop) ~ itmarm_fac, data = Rx_d2)
+
+data.table::setDT(Rx_d2)
+
+sub_cox_rx_d2 <- subgroupAnalysis(fitcoxph_rx_d2, data = Rx_d2, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_cox_rx_d2 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio  = round(HazardRatio, 2),
+    Lower        = round(Lower, 2),
+    Upper        = round(Upper, 2),
+    pinteraction = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("Treatment Duration by Age Quartiles - Concurrent docetaxel: ", doce_levels[2]))
+```
+
+```{r, include=FALSE}
+sub_cox_rx_d2 <- sub_cox_rx_d2 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_cox_rx_d2$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_cox_rx_d2$`ENZA n/N`),
+                   c("HR (CI)", "", sub_cox_rx_d2$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_cox_rx_d2$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_Rx_doc2.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_cox_rx_d2$HazardRatio),
+           lower = c(rep(NA, 2), sub_cox_rx_d2$Lower),
+           upper = c(rep(NA, 2), sub_cox_rx_d2$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks,
+           xlog = TRUE)
+dev.off()
+cap_rx_d2 <- paste0("Treatment Duration by Age Quartiles - Concurrent docetaxel: ", doce_levels[2])
+```
+
+```{r, fig.cap = cap_rx_d2}
+knitr::include_graphics("f_Rx_doc2.png")
+```
+
+\newpage
+
+## Overall Survival
+
+### Concurrent docetaxel: `r doce_levels[1]`
+
+```{r, tab.id = "Blah"}
+OS_d1 <- OS %>% filter(itmstratdoc == doce_levels[1])
+
+fitcoxph_os_d1 <- coxph(formula = Surv(truncated_follow_up_os_months, truncated_deathevent) ~ itmarm_fac, data = OS_d1)
+
+data.table::setDT(OS_d1)
+
+sub_cox_os_d1 <- subgroupAnalysis(fitcoxph_os_d1, data = OS_d1, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_cox_os_d1 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio  = round(HazardRatio, 2),
+    Lower        = round(Lower, 2),
+    Upper        = round(Upper, 2),
+    pinteraction = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("OS by Age Quartiles - Concurrent docetaxel: ", doce_levels[1]))
+```
+
+```{r, include=FALSE}
+sub_cox_os_d1 <- sub_cox_os_d1 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_cox_os_d1$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_cox_os_d1$`ENZA n/N`),
+                   c("HR (CI)", "", sub_cox_os_d1$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_cox_os_d1$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_OS_doc1.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_cox_os_d1$HazardRatio),
+           lower = c(rep(NA, 2), sub_cox_os_d1$Lower),
+           upper = c(rep(NA, 2), sub_cox_os_d1$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks,
+           xlog = TRUE)
+dev.off()
+cap_os_d1 <- paste0("OS by Age Quartiles - Concurrent docetaxel: ", doce_levels[1])
+```
+
+```{r, fig.cap = cap_os_d1}
+knitr::include_graphics("f_OS_doc1.png")
+```
+
+### Concurrent docetaxel: `r doce_levels[2]`
+
+```{r, tab.id = "Blah"}
+OS_d2 <- OS %>% filter(itmstratdoc == doce_levels[2])
+
+fitcoxph_os_d2 <- coxph(formula = Surv(truncated_follow_up_os_months, truncated_deathevent) ~ itmarm_fac, data = OS_d2)
+
+data.table::setDT(OS_d2)
+
+sub_cox_os_d2 <- subgroupAnalysis(fitcoxph_os_d2, data = OS_d2, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_cox_os_d2 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio  = round(HazardRatio, 2),
+    Lower        = round(Lower, 2),
+    Upper        = round(Upper, 2),
+    pinteraction = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("OS by Age Quartiles - Concurrent docetaxel: ", doce_levels[2]))
+```
+
+```{r, include=FALSE}
+sub_cox_os_d2 <- sub_cox_os_d2 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_cox_os_d2$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_cox_os_d2$`ENZA n/N`),
+                   c("HR (CI)", "", sub_cox_os_d2$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_cox_os_d2$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_OS_doc2.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_cox_os_d2$HazardRatio),
+           lower = c(rep(NA, 2), sub_cox_os_d2$Lower),
+           upper = c(rep(NA, 2), sub_cox_os_d2$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks,
+           xlog = TRUE)
+dev.off()
+cap_os_d2 <- paste0("OS by Age Quartiles - Concurrent docetaxel: ", doce_levels[2])
+```
+
+```{r, fig.cap = cap_os_d2}
+knitr::include_graphics("f_OS_doc2.png")
+```
+
+\newpage
+
+## Deterioration-Free Survival
+
+### Concurrent docetaxel: `r doce_levels[1]`
+
+```{r, tab.id = "Blah"}
+DetFS_d1 <- DetFS %>% filter(itmstratdoc == doce_levels[1])
+
+fitcoxph_d1 <- coxph(formula = Surv(ttd_m, ttd_event) ~ itmarm_fac, data = DetFS_d1)
+
+data.table::setDT(DetFS_d1)
+
+sub_cox_d1 <- subgroupAnalysis(fitcoxph_d1, data = DetFS_d1, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_cox_d1 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("DetFS by Age Quartiles - ", doce_labels[1]))
+```
+
+```{r, include=FALSE}
+sub_cox_d1 <- sub_cox_d1 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_cox_d1$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_cox_d1$`ENZA n/N`),
+                   c("HR (CI)", "", sub_cox_d1$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_cox_d1$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_DetFS_doc1.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_cox_d1$HazardRatio),
+           lower = c(rep(NA, 2), sub_cox_d1$Lower),
+           upper = c(rep(NA, 2), sub_cox_d1$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks, clip = c(.25, 4.000),
+           xlog = TRUE)
+dev.off()
+cap_detfs_d1 <- paste0("DetFS by Age Quartiles - Concurrent docetaxel: ", doce_levels[1])
+```
+
+```{r, fig.cap = cap_detfs_d1}
+knitr::include_graphics("f_DetFS_doc1.png")
+```
+
+### Concurrent docetaxel: `r doce_levels[2]`
+
+```{r, tab.id = "Blah"}
+DetFS_d2 <- DetFS %>% filter(itmstratdoc == doce_levels[2])
+
+fitcoxph_d2 <- coxph(formula = Surv(ttd_m, ttd_event) ~ itmarm_fac, data = DetFS_d2)
+
+data.table::setDT(DetFS_d2)
+
+sub_cox_d2 <- subgroupAnalysis(fitcoxph_d2, data = DetFS_d2, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_cox_d2 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("DetFS by Age Quartiles - ", doce_labels[2]))
+```
+
+```{r, include=FALSE}
+sub_cox_d2 <- sub_cox_d2 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_cox_d2$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_cox_d2$`ENZA n/N`),
+                   c("HR (CI)", "", sub_cox_d2$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_cox_d2$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_DetFS_doc2.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_cox_d2$HazardRatio),
+           lower = c(rep(NA, 2), sub_cox_d2$Lower),
+           upper = c(rep(NA, 2), sub_cox_d2$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks, clip = c(.25, 4.000),
+           xlog = TRUE)
+dev.off()
+cap_detfs_d2 <- paste0("DetFS by Age Quartiles - Concurrent docetaxel: ", doce_levels[2])
+```
+
+```{r, fig.cap = cap_detfs_d2}
+knitr::include_graphics("f_DetFS_doc2.png")
+```
+
+\newpage
+
+## Grade 3-5 Adverse Events
+
+### Concurrent docetaxel: `r doce_levels[1]`
+
+```{r, tab.id = "Blah"}
+AE_count_d1 <- AE %>%
+  filter(itmstratdoc == doce_levels[1]) %>%
+  group_by(subjectnumberstr, RxDuration, itmarm, age_quarts_n, itmarm_fac) %>%
+  filter(grade_cat == "Grade 3-5") %>%
+  summarise(countAE = sum(!is.na(grade_cat))) %>%
+  ungroup() %>%
+  select(subjectnumberstr, countAE, RxDuration, itmarm, age_quarts_n, itmarm_fac) %>%
+  mutate(logRxDuration = log(RxDuration))
+
+fitpois_d1 <- glm(countAE ~ itmarm_fac + offset(logRxDuration), family = poisson(link = "log"), data = AE_count_d1)
+
+data.table::setDT(AE_count_d1)
+
+sub_pois_d1 <- subgroupAnalysis(fitpois_d1, data = AE_count_d1, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_pois_d1 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("AE G3-G5 Rate by Age Quartiles - ", doce_labels[1]))
+```
+
+```{r, include=FALSE}
+sub_pois_d1 <- sub_pois_d1 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_pois_d1$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_pois_d1$`ENZA n/N`),
+                   c("HR (CI)", "", sub_pois_d1$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_pois_d1$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_AE_doc1.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_pois_d1$HazardRatio),
+           lower = c(rep(NA, 2), sub_pois_d1$Lower),
+           upper = c(rep(NA, 2), sub_pois_d1$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks, clip = c(.25, 4.000),
+           xlog = TRUE)
+dev.off()
+cap_ae_d1 <- paste0("AE G3-G5 Rate by Age Quartiles - Concurrent docetaxel: ", doce_levels[1])
+```
+
+```{r, fig.cap = cap_ae_d1}
+knitr::include_graphics("f_AE_doc1.png")
+```
+
+### Concurrent docetaxel: `r doce_levels[2]`
+
+```{r, tab.id = "Blah"}
+AE_count_d2 <- AE %>%
+  filter(itmstratdoc == doce_levels[2]) %>%
+  group_by(subjectnumberstr, RxDuration, itmarm, age_quarts_n, itmarm_fac) %>%
+  filter(grade_cat == "Grade 3-5") %>%
+  summarise(countAE = sum(!is.na(grade_cat))) %>%
+  ungroup() %>%
+  select(subjectnumberstr, countAE, RxDuration, itmarm, age_quarts_n, itmarm_fac) %>%
+  mutate(logRxDuration = log(RxDuration))
+
+fitpois_d2 <- glm(countAE ~ itmarm_fac + offset(logRxDuration), family = poisson(link = "log"), data = AE_count_d2)
+
+data.table::setDT(AE_count_d2)
+
+sub_pois_d2 <- subgroupAnalysis(fitpois_d2, data = AE_count_d2, treatment = "itmarm_fac", subgroups = "age_quarts_n") %>%
+  as_data_frame() %>%
+  select(-`time_Conventional NSAA`, -time_Enzalutamide, -Units, -Pvalue)
+
+sub_pois_d2 %>%
+  select(-subgroups) %>%
+  rename(
+    `N (NSAA)`      = `sample_Conventional NSAA`,
+    `N (ENZA)`      = `sample_Enzalutamide`,
+    `Events (NSAA)` = `event_Conventional NSAA`,
+    `Events (ENZA)` = `event_Enzalutamide`
+  ) %>%
+  mutate(
+    HazardRatio   = round(HazardRatio, 2),
+    Lower         = round(Lower, 2),
+    Upper         = round(Upper, 2),
+    pinteraction  = format.pval(pinteraction, eps = 0.001, digits = 3)
+  ) %>%
+  flextable() %>%
+  set_caption(paste0("AE G3-G5 Rate by Age Quartiles - ", doce_labels[2]))
+```
+
+```{r, include=FALSE}
+sub_pois_d2 <- sub_pois_d2 %>%
+  mutate(`NSAA n/N` = paste0(`event_Conventional NSAA`, "/", `sample_Conventional NSAA`)) %>%
+  mutate(`ENZA n/N` = paste0(`event_Enzalutamide`, "/", `sample_Enzalutamide`)) %>%
+  mutate(`HR (95% CI)` = paste0(round(HazardRatio, 2), " (", round(Lower, 2), " to ", round(Upper, 2), ")"))
+
+tabletext <- cbind(c("Characteristic", "", c("Age", rep("", 3))),
+                   c("Level", "", as.vector(sort(unique(OS$age_quarts)))),
+                   c("NSAA", "n/N", sub_pois_d2$`NSAA n/N`),
+                   c("ENZA", "n/N", sub_pois_d2$`ENZA n/N`),
+                   c("HR (CI)", "", sub_pois_d2$`HR (95% CI)`),
+                   c("P-Value", "Interaction",
+                     c(format.pval(sub_pois_d2$pinteraction[1], eps = .001, digits = 2), rep("", 3))))
+
+Tcks <- c(.250, .500, 1.00, 2.00)
+
+png("f_AE_doc2.png", width = 240, height = 80, units = "mm", res = 600)
+forestplot(graph.pos = 5, labeltext = tabletext,
+           hrzl_lines = list("3" = gpar(lwd = 1)),
+           mean = c(rep(NA, 2), sub_pois_d2$HazardRatio),
+           lower = c(rep(NA, 2), sub_pois_d2$Lower),
+           upper = c(rep(NA, 2), sub_pois_d2$Upper),
+           boxsize = .5,
+           graphwidth = unit(80, 'mm'), colgap = unit(3, 'mm'),
+           txt_gp = fpTxtGp(label = gpar(cex = 1), ticks = gpar(cex = 1)),
+           align = c(rep("l", 1), rep("c", 6)),
+           lwd.ci = 5,
+           xticks = Tcks, clip = c(.25, 4.000),
+           xlog = TRUE)
+dev.off()
+cap_ae_d2 <- paste0("AE G3-G5 Rate by Age Quartiles - Concurrent docetaxel: ", doce_levels[2])
+```
+
+```{r, fig.cap = cap_ae_d2}
+knitr::include_graphics("f_AE_doc2.png")
+```
+
+\newpage
+
+## Reasons for Discontinuation
+
+### Concurrent docetaxel: `r doce_levels[1]`
+
+```{r, tab.id = "Blah"}
+Rx %>%
+  filter(itmstratdoc == doce_levels[1]) %>%
+  select(itmtrtendreas, itmarm_fac, age_quarts) %>%
+  tbl_strata(
+    strata = itmarm_fac,
+    .tbl_fun = ~ .x %>%
+      tbl_summary(
+        by = age_quarts,
+        include = itmtrtendreas,
+        label = list(itmtrtendreas ~ "Reason n (%)"),
+        percent = "column"
+      )
+  ) %>%
+  as_flex_table() %>%
+  set_caption(paste0("Reasons for Discontinuation by Age Quartiles - ", doce_labels[1]))
+```
+
+### Concurrent docetaxel: `r doce_levels[2]`
+
+```{r, tab.id = "Blah"}
+Rx %>%
+  filter(itmstratdoc == doce_levels[2]) %>%
+  select(itmtrtendreas, itmarm_fac, age_quarts) %>%
+  tbl_strata(
+    strata = itmarm_fac,
+    .tbl_fun = ~ .x %>%
+      tbl_summary(
+        by = age_quarts,
+        include = itmtrtendreas,
+        label = list(itmtrtendreas ~ "Reason n (%)"),
+        percent = "column"
+      )
+  ) %>%
+  as_flex_table() %>%
+  set_caption(paste0("Reasons for Discontinuation by Age Quartiles - ", doce_labels[2]))
+```
+
+
+
+\newpage
 
 # Reproducibility Receipt
 
